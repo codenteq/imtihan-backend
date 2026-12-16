@@ -5,6 +5,11 @@ on:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
 
 env:
   REGISTRY: ghcr.io
@@ -15,10 +20,15 @@ env:
   SANCTUM_STATEFUL_DOMAINS: "localhost:3000"
   DB_CONNECTION: sqlite
   DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+  SESSION_DRIVER: file
+  CACHE_STORE: file
+  QUEUE_CONNECTION: sync
+  FILESYSTEM_DISK: local
   NEXT_PUBLIC_BACKEND_URL: "http://localhost:8000"
 
 jobs:
   dusk-php:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -49,7 +59,7 @@ jobs:
         run: php artisan key:generate
 
       - name: Upgrade Chrome Driver
-        run: php artisan dusk:chrome-driver 126
+        run: php artisan dusk:chrome-driver --detect
 
       - name: Start Chrome Driver
         run: ./vendor/laravel/dusk/bin/chromedriver-linux &
@@ -58,11 +68,11 @@ jobs:
         run: php artisan serve --no-reload &
 
       - name: Log in to Github Container Registry
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GH_TOKEN }}
+          password: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: ${{ matrix.group }} Frontend
         run: docker run -d -p 3000:3000 -e NEXT_PUBLIC_BACKEND_URL=${{ env.NEXT_PUBLIC_BACKEND_URL }} ${{ env.REGISTRY }}/${{ env.REPO_OWNER }}/imtihan-${{ matrix.group }}-frontend:latest
@@ -79,6 +89,7 @@ jobs:
         with:
           name: screenshots-${{ matrix.group }}
           path: tests/Browser/screenshots
+          if-no-files-found: ignore
 
       - name: Upload Console Logs
         if: failure()
@@ -86,6 +97,7 @@ jobs:
         with:
           name: console-${{ matrix.group }}
           path: tests/Browser/console
+          if-no-files-found: ignore
 
       - name: Upload Laravel Logs
         if: failure()
@@ -93,3 +105,4 @@ jobs:
         with:
           name: laravel-logs-${{ matrix.group }}
           path: storage/logs
+          if-no-files-found: ignore
