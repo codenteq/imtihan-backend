@@ -57,6 +57,7 @@ class ExamTypeTest extends AdminFrontendDuskTestCase
 
             $browser->click('table > tbody > tr:first-child > td > div > a')
                 ->waitFor('input[name="name"]')
+                ->pause(1500)
                 ->type('input[name="name"]', 'Updated '.$examType->name)
                 ->waitFor('input[id="category-'.$questionCategory->last()->id.'"]', 10)
                 ->check('input[id="category-'.$questionCategory->last()->id.'"]')
