@@ -43,6 +43,7 @@ class ExamTypeTest extends AdminFrontendDuskTestCase
             $browser->press('Oluştur')
                 ->waitFor('input[name="name"]', 3)
                 ->type('input[name="name"]', $examType->name)
+                ->waitFor('select[name="language_id"] option[value="'.$examType->language_id.'"]', 10)
                 ->select('select[name="language_id"]', $examType->language_id)
                 ->waitFor('input[id="category-'.$questionCategory->first()->id.'"]', 10)
                 ->check('input[id="category-'.$questionCategory->first()->id.'"]')

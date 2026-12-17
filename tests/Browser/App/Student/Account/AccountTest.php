@@ -73,9 +73,40 @@ class AccountTest extends StudentFrontendDuskTestCase
             $browser->clickLink('Hesap')
                 ->storeConsoleLog('account.index')
                 ->screenshot('account/student/index')
-                ->waitForLocation('/account')
-                ->click('#account-edit-btn')
-                ->waitForLocation('/account/settings')
+                ->waitForLocation('/account');
+
+            $debugBefore = $browser->script('
+                var el = document.querySelector("#account-edit-btn");
+                var r = el ? el.getBoundingClientRect() : null;
+                var top = r ? document.elementFromPoint(r.left + r.width/2, r.top + r.height/2) : null;
+                window.__clickEvents = [];
+                document.addEventListener("click", function(e) {
+                    window.__clickEvents.push({
+                        target: e.target ? (e.target.tagName + "#" + e.target.id) : null,
+                        defaultPrevented: e.defaultPrevented,
+                        isTrusted: e.isTrusted
+                    });
+                }, false);
+                window.__errs = [];
+                window.addEventListener("error", function(e) { window.__errs.push(e.message); });
+                window.addEventListener("unhandledrejection", function(e) { window.__errs.push(String(e.reason)); });
+                return {
+                    url: location.href,
+                    href: el ? el.getAttribute("href") : null,
+                    rect: r ? {x: r.left, y: r.top, w: r.width, h: r.height} : null,
+                    topEl: top ? (top.tagName + "#" + top.id + "." + String(top.className)) : null,
+                    reactKeys: el ? Object.keys(el).filter(function(k){ return k.indexOf("__react") === 0; }) : [],
+                    hasEditBtn: !!el
+                };
+            ');
+            fwrite(STDERR, "\nDEBUG_BEFORE: " . json_encode($debugBefore) . "\n");
+
+            $browser->click('#account-edit-btn');
+            $browser->pause(1500);
+            $debugAfter = $browser->script('return {url: location.href, clicks: window.__clickEvents, errs: window.__errs};');
+            fwrite(STDERR, "DEBUG_AFTER: " . json_encode($debugAfter) . "\n");
+
+            $browser->waitForLocation('/account/settings')
                 ->assertSee('Hesap Ayarlarım')
                 ->screenshot('account/student/setting')
                 ->pause(1000)
