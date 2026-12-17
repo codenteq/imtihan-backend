@@ -99,7 +99,7 @@ jobs:
           echo "=== Frontend Container Logs ==="
           docker logs frontend 2>&1 || true
           echo "=== Laravel Serve Logs ==="
-          tail -n 100 storage/logs/serve.log 2>&1 || true
+          tail -n 250 storage/logs/serve.log 2>&1 || true
           echo "=== Laravel App Logs ==="
           tail -n 100 storage/logs/laravel.log 2>&1 || true
 
