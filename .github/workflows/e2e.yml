@@ -80,7 +80,7 @@ jobs:
       - name: Wait for Frontend
         run: |
           for i in $(seq 1 90); do
-            if curl -sf http://localhost:3000/auth/login > /dev/null; then
+            if curl -sf http://localhost:3000 > /dev/null && curl -sf http://localhost:3000/auth/login > /dev/null; then
               echo "Frontend is ready after $((i * 2))s"
               exit 0
             fi

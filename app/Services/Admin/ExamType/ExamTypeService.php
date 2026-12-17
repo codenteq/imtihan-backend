@@ -16,7 +16,9 @@ class ExamTypeService extends BaseService
 
     public function create(object $request): object|array
     {
-        $path = $request->file('src')->store('exam-types');
+        $path = $request->hasFile('src')
+            ? $request->file('src')->store('exam-types')
+            : null;
 
         $examType = $this->model::create([
             'name' => $request->name,
@@ -61,7 +63,7 @@ class ExamTypeService extends BaseService
     {
         $examType = parent::show($id, $where);
 
-        if (Storage::exists($examType->src)) {
+        if ($examType->src && Storage::exists($examType->src)) {
             Storage::delete($examType->src);
         }
 
