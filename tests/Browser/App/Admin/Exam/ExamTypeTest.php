@@ -60,6 +60,7 @@ class ExamTypeTest extends AdminFrontendDuskTestCase
                 ->waitFor('input[id="category-'.$questionCategory->last()->id.'"]', 10)
                 ->check('input[id="category-'.$questionCategory->last()->id.'"]')
                 ->press('Kaydet')
+                ->pause(2000)
                 ->screenshot('exam-types/edit')
                 ->back()
                 ->pause(3000)
