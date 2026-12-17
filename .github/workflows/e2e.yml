@@ -28,7 +28,6 @@ env:
 
 jobs:
   dusk-php:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -68,6 +67,7 @@ jobs:
         run: php artisan serve --no-reload > storage/logs/serve.log 2>&1 &
 
       - name: Log in to Github Container Registry
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
