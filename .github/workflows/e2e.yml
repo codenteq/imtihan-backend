@@ -65,7 +65,7 @@ jobs:
         run: ./vendor/laravel/dusk/bin/chromedriver-linux --port=9515 &
 
       - name: Run Laravel Server
-        run: php artisan serve --no-reload &
+        run: php artisan serve --no-reload > storage/logs/serve.log 2>&1 &
 
       - name: Log in to Github Container Registry
         uses: docker/login-action@v3
@@ -75,13 +75,30 @@ jobs:
           password: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: ${{ matrix.group }} Frontend
-        run: docker run -d -p 3000:3000 -e NEXT_PUBLIC_BACKEND_URL=${{ env.NEXT_PUBLIC_BACKEND_URL }} ${{ env.REGISTRY }}/${{ env.REPO_OWNER }}/imtihan-${{ matrix.group }}-frontend:latest
+        run: docker run -d --name frontend -p 3000:3000 -e NEXT_PUBLIC_BACKEND_URL=${{ env.NEXT_PUBLIC_BACKEND_URL }} ${{ env.REGISTRY }}/${{ env.REPO_OWNER }}/imtihan-${{ matrix.group }}-frontend:latest
 
-      - name: Sleep
-        run: sleep 50
+      - name: Wait for Frontend
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000 > /dev/null; then
+              echo "Frontend is ready"
+              break
+            fi
+            sleep 2
+          done
 
       - name: Run Dusk Tests
         run: php artisan dusk --group ${{ matrix.group }}
+
+      - name: Dump Failure Diagnostics
+        if: failure()
+        run: |
+          echo "=== Frontend Container Logs ==="
+          docker logs frontend 2>&1 || true
+          echo "=== Laravel Serve Logs ==="
+          tail -n 100 storage/logs/serve.log 2>&1 || true
+          echo "=== Laravel App Logs ==="
+          tail -n 100 storage/logs/laravel.log 2>&1 || true
 
       - name: Upload Screenshots
         if: failure()
