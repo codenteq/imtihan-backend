@@ -40,7 +40,9 @@ class LessonTest extends AdminFrontendDuskTestCase
             $browser->press('Oluştur')
                 ->waitForLocation('/lessons/create', 3)
                 ->type('input[name="name"]', $lesson->name)
+                ->waitFor('select[name="language_id"] option[value="'.$lesson->language_id.'"]', 10)
                 ->select('select[name="language_id"]', $lesson->language_id)
+                ->waitFor('select[name="category_id"] option[value="'.$lesson->category_id.'"]', 10)
                 ->select('select[name="category_id"]', $lesson->category_id);
 
             $browser->script("document.querySelector('.ql-editor > p').innerHTML = '".$lesson->content."';");

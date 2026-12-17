@@ -5,6 +5,11 @@ on:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
 
 env:
   REGISTRY: ghcr.io
@@ -15,10 +20,15 @@ env:
   SANCTUM_STATEFUL_DOMAINS: "localhost:3000"
   DB_CONNECTION: sqlite
   DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+  SESSION_DRIVER: file
+  CACHE_STORE: file
+  QUEUE_CONNECTION: sync
+  FILESYSTEM_DISK: local
   NEXT_PUBLIC_BACKEND_URL: "http://localhost:8000"
 
 jobs:
   dusk-php:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -49,47 +59,78 @@ jobs:
         run: php artisan key:generate
 
       - name: Upgrade Chrome Driver
-        run: php artisan dusk:chrome-driver 126
+        run: php artisan dusk:chrome-driver --detect
 
       - name: Start Chrome Driver
-        run: ./vendor/laravel/dusk/bin/chromedriver-linux &
+        run: ./vendor/laravel/dusk/bin/chromedriver-linux --port=9515 &
 
       - name: Run Laravel Server
-        run: php artisan serve --no-reload &
+        run: php artisan serve --no-reload > storage/logs/serve.log 2>&1 &
 
       - name: Log in to Github Container Registry
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GH_TOKEN }}
+          password: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: ${{ matrix.group }} Frontend
-        run: docker run -d -p 3000:3000 -e NEXT_PUBLIC_BACKEND_URL=${{ env.NEXT_PUBLIC_BACKEND_URL }} ${{ env.REGISTRY }}/${{ env.REPO_OWNER }}/imtihan-${{ matrix.group }}-frontend:latest
+        run: docker run -d --name frontend -p 3000:3000 -e NEXT_PUBLIC_BACKEND_URL=${{ env.NEXT_PUBLIC_BACKEND_URL }} ${{ env.REGISTRY }}/${{ env.REPO_OWNER }}/imtihan-${{ matrix.group }}-frontend:latest
 
-      - name: Sleep
-        run: sleep 50
+      - name: Wait for Frontend
+        run: |
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:3000 > /dev/null; then
+              echo "Frontend is ready after $((i * 2))s"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Frontend failed to become ready in time"
+          docker logs frontend 2>&1 || true
+          exit 1
 
       - name: Run Dusk Tests
         run: php artisan dusk --group ${{ matrix.group }}
 
+      - name: Dump Failure Diagnostics
+        if: failure()
+        run: |
+          echo "=== Frontend Container Logs ==="
+          docker logs frontend 2>&1 || true
+          echo "=== Laravel Serve Logs ==="
+          tail -n 250 storage/logs/serve.log 2>&1 || true
+          echo "=== Laravel App Logs ==="
+          tail -n 100 storage/logs/laravel.log 2>&1 || true
+
       - name: Upload Screenshots
         if: failure()
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.group }}
           path: tests/Browser/screenshots
+          if-no-files-found: ignore
 
       - name: Upload Console Logs
         if: failure()
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v4
         with:
-          name: console
+          name: console-${{ matrix.group }}
           path: tests/Browser/console
+          if-no-files-found: ignore
 
       - name: Upload Laravel Logs
         if: failure()
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v4
         with:
-          name: laravel-logs
+          name: laravel-logs-${{ matrix.group }}
           path: storage/logs
+          if-no-files-found: ignore
+
+      - name: Upload Page Source
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-${{ matrix.group }}
+          path: tests/Browser/source
+          if-no-files-found: ignore

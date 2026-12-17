@@ -53,11 +53,13 @@ class AccountTest extends AdminFrontendDuskTestCase
                 ->pressAndWaitFor('Kaydet', 3);
 
             $browser->click('#contact-tab')
+                ->pause(1500)
                 ->type('input[name="phone"]', $user->phone)
                 ->pressAndWaitFor('Kaydet', 3)
                 ->screenshot('account/admin/setting.contact');
 
             $browser->click('#password-tab')
+                ->pause(1500)
                 ->type('input[name="current_password"]', 'password')
                 ->type('input[name="password"]', '12345678')
                 ->type('input[name="password_confirmation"]', '12345678')
